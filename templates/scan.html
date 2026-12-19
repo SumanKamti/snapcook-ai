@@ -104,23 +104,13 @@
             </div>
 
             <div class="d-grid gap-2">
-                <!-- Step 1: Choose Image -->
+
                 <label class="btn btn-primary btn-lg rounded-pill" id="chooseBtn">
                     <i class="bi bi-upload me-2"></i> Choose Image / Camera
                     <input type="file" name="image" accept="image/*" capture="environment" hidden id="fileInput">
                 </label>
-                
-                <!-- Step 2: Analyze (hidden until image selected) -->
-                <button type="submit" class="btn btn-analyze d-none" id="analyzeBtn">
-                    <i class="bi bi-cpu me-2"></i> Analyze with AI
-                </button>
 
-                <!-- Change image link -->
-                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill d-none" id="changeBtn">
-                    <i class="bi bi-arrow-repeat me-1"></i> Change Image
-                </button>
-
-                <a href="{{ url_for('dashboard') }}" class="btn btn-outline-secondary rounded-pill mt-1">Cancel</a>
+                <a href="{{ url_for('dashboard') }}" class="btn btn-outline-secondary rounded-pill mt-1" id="cancelBtn">Cancel</a>
             </div>
             
             <div id="loadingMsg" class="mt-3 text-success d-none">
@@ -137,9 +127,8 @@
     const placeholderIcon = document.getElementById('placeholderIcon');
     const scanLine = document.getElementById('scanLine');
     const chooseBtn = document.getElementById('chooseBtn');
-    const analyzeBtn = document.getElementById('analyzeBtn');
-    const changeBtn = document.getElementById('changeBtn');
     const scanForm = document.getElementById('scanForm');
+    const cancelBtn = document.getElementById('cancelBtn');
 
     fileInput.addEventListener('change', function() {
         if (this.files && this.files[0]) {
@@ -150,28 +139,14 @@
                 placeholderIcon.style.display = 'none';
                 scanLine.style.display = 'none';
                 chooseBtn.classList.add('d-none');
-                analyzeBtn.classList.remove('d-none');
-                changeBtn.classList.remove('d-none');
+                if (cancelBtn) cancelBtn.classList.add('d-none');
+
+                document.getElementById('loadingMsg').classList.remove('d-none');
+
+                scanForm.submit();
             };
             reader.readAsDataURL(this.files[0]);
         }
-    });
-
-    changeBtn.addEventListener('click', function() {
-        fileInput.value = '';
-        imagePreview.style.display = 'none';
-        imagePreview.src = '';
-        placeholderIcon.style.display = 'block';
-        scanLine.style.display = 'block';
-        chooseBtn.classList.remove('d-none');
-        analyzeBtn.classList.add('d-none');
-        changeBtn.classList.add('d-none');
-    });
-
-    scanForm.addEventListener('submit', function() {
-        analyzeBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span> AI is analyzing...';
-        analyzeBtn.classList.add('disabled');
-        document.getElementById('loadingMsg').classList.remove('d-none');
     });
 </script>
 {% endblock %}

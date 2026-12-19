@@ -14,13 +14,27 @@ env/
 
 # Environment Variables
 .env
+.env.*
+!.env.example
+
+# Local Flask data
+instance/
+*.db
+*.sqlite
+*.sqlite3
+*.db-*
+*.sqlite*-*
 
 # Uploads (user-uploaded images)
 uploads/
 
-# AI Model (too large for git)
+# Keep the bundled classifier, ignore local training outputs
 *.keras
+!/food_model.keras
 *.h5
+data_split/
+my_photos/
+class_indices.json
 
 # IDE
 .vscode/

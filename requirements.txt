@@ -4,6 +4,7 @@ flask-login
 werkzeug
 tensorflow
 numpy
+Pillow
 requests
 psycopg2-binary
 python-dotenv

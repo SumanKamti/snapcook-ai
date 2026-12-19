@@ -19,9 +19,9 @@ logger = logging.getLogger(__name__)
 app = Flask(__name__)
 app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', os.urandom(24).hex())
 
-# PostgreSQL Database URI
+# Use a local SQLite file unless a database URL is configured.
 app.config['SQLALCHEMY_DATABASE_URI'] = os.environ.get(
-    'DATABASE_URL', 'postgresql://postgres:admin@localhost/pantry_db'
+    'DATABASE_URL', 'sqlite:///pantry.db'
 )
 
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
@@ -43,7 +43,6 @@ class User(UserMixin, db.Model):
     username = db.Column(db.String(150), unique=True, nullable=False)
     email = db.Column(db.String(150), unique=True, nullable=False) 
     password = db.Column(db.String(256), nullable=False)
-
 
 class PantryItem(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -78,6 +77,10 @@ def register():
         if user_exists:
             flash('Error: Email already registered. Please login.', 'danger')
             return redirect(url_for('login'))
+
+        if User.query.filter_by(username=username).first():
+            flash('Username already taken. Choose another username.', 'warning')
+            return redirect(url_for('register'))
 
         hashed_password = generate_password_hash(password, method='pbkdf2:sha256')
         new_user = User(username=username, email=email, password=hashed_password)
@@ -202,39 +205,65 @@ def get_recipes():
         flash("Your pantry is empty! Scan some items first.", "warning")
         return redirect(url_for('dashboard'))
 
+    if not SPOONACULAR_API_KEY:
+        flash("Set SPOONACULAR_API_KEY in .env to search for recipes.", "warning")
+        return redirect(url_for('dashboard'))
+
     ingredient_string = ",".join(selected)
     
-    # Spoonacular API Setup
-    url = "https://api.spoonacular.com/recipes/complexSearch"
-    
-    params = {
+    find_url = "https://api.spoonacular.com/recipes/findByIngredients"
+    find_params = {
         'apiKey': SPOONACULAR_API_KEY,
-        'includeIngredients': ingredient_string,
-        'number': 20,
-        'sort': 'min-missing-ingredients', 
-        'fillIngredients': True,
-        'addRecipeInformation': True, 
+        'ingredients': ingredient_string,
+        'number': 15,
+        'ranking': 2,
         'ignorePantry': False
     }
 
-    if diet_filter == 'veg':
-        params['diet'] = 'vegetarian'
-
     try:
-        response = requests.get(url, params=params)
-        data = response.json()
-        all_recipes = data.get('results', [])
-        # Allow up to 5 missing ingredients (model detects fruits/vegs only,
-        # so spices, oil, sugar etc. will naturally be "missing")
-        recipes = [r for r in all_recipes if r.get('missedIngredientCount', 100) <= 5]
+        res = requests.get(find_url, params=find_params, timeout=10)
+        data = res.json()
+
+        if isinstance(data, dict) and data.get('status') == 'failure':
+            flash(f"API Error: {data.get('message')}", "danger")
+            recipes = []
+            return render_template('recipes.html', recipes=recipes, current_diet=diet_filter)
+
+        valid_recipes = [r for r in data if r.get('missedIngredientCount', 100) <= 2]
+
+        if not valid_recipes:
+            recipes = []
+        else:
+
+            recipe_ids = ",".join([str(r['id']) for r in valid_recipes])
+            info_url = "https://api.spoonacular.com/recipes/informationBulk"
+            info_params = {
+                'apiKey': SPOONACULAR_API_KEY,
+                'ids': recipe_ids
+            }
+            info_res = requests.get(info_url, params=info_params, timeout=10)
+            info_data = info_res.json()
+
+            if isinstance(info_data, dict) and info_data.get('status') == 'failure':
+                 flash(f"API Error: {info_data.get('message')}", "danger")
+                 recipes = []
+            else:
+
+                 count_map = {r['id']: {'missed': r.get('missedIngredientCount', 0), 'used': r.get('usedIngredientCount', 0)} for r in valid_recipes}
+                 recipes = []
+                 for r in info_data:
+                     r['missedIngredientCount'] = count_map.get(r['id'], {}).get('missed', 0)
+                     r['usedIngredientCount'] = count_map.get(r['id'], {}).get('used', 0)
+                     recipes.append(r)
 
     except Exception as e:
-        logger.error(f"Spoonacular API error: {e}")
+        # Request exceptions can include the API key in the URL.
+        logger.error("Spoonacular API error: %s", type(e).__name__)
+        flash("Recipe search is unavailable. Please try again later.", "warning")
         recipes = []
 
     return render_template('recipes.html', recipes=recipes, current_diet=diet_filter)
 
-# --- EDIT ITEM ROUTE---
 @app.route('/edit_item/<int:id>', methods=['POST'])
 @login_required
 def edit_item(id):
@@ -260,4 +289,4 @@ def edit_item(id):
 if __name__ == '__main__':
     with app.app_context():
         db.create_all()
-    app.run(debug=True, host='0.0.0.0', port=5000)
+    app.run(port=5000)

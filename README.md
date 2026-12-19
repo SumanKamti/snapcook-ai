@@ -1,164 +1,82 @@
-# 🍳 SnapCook — AI-Powered Pantry Manager & Zero-Waste Recipe Generator
+# SnapCook
 
-An intelligent kitchen assistant that automates grocery inventory tracking using **Computer Vision (MobileNetV2)** and generates personalized, zero-waste recipes via the **Spoonacular API**.
+SnapCook is a Flask capstone project that helps you decide what to cook with the ingredients you already have. Photograph one ingredient at a time, review your pantry, then find recipes that need at most two additional ingredients.
 
----
+![SnapCook dashboard showing eight ingredients in Maya's demo pantry](docs/screenshots/pantry.png)
 
-## 📋 Table of Contents
+| Home | Ingredient scanner |
+| --- | --- |
+| ![SnapCook home page with Scan Now and Login options](docs/screenshots/home.png) | ![Ingredient scanner with camera and upload controls](docs/screenshots/scan.png) |
 
-- [About](#about)
-- [Features](#features)
-- [Tech Stack](#tech-stack)
-- [System Architecture](#system-architecture)
-- [Setup & Installation](#setup--installation)
-- [Usage](#usage)
-- [AI Model Details](#ai-model-details)
-- [Project Structure](#project-structure)
+## How it works
 
----
+1. **Build a pantry.** Register and sign in. Each account has its own inventory.
+2. **Scan an ingredient.** Choose **Scan New** and select a photo. The app submits it automatically. A local MobileNetV2 classifier predicts one of 53 labels. The app saves the prediction if its confidence reaches 60% and the name is new to your pantry.
+3. **Review the list.** Correct a misclassified item with the pencil icon or remove an ingredient after using it.
+4. **Find recipes.** **Cook Now** sends ingredient names to Spoonacular. SnapCook requests up to 15 candidates, keeps those missing zero to two ingredients, and fetches their details. The **Veg** and **Non-Veg** tabs show cooking time, servings, ingredient counts and links to the original recipes.
 
-## About
+## Architecture
 
-Household food waste is a growing global challenge. SnapCook eliminates the friction of manual pantry tracking by letting users **snap a photo** of any grocery item. The AI identifies it, logs it into a digital pantry, and suggests recipes that use only the ingredients you already own.
-
----
-
-## ✨ Features
-
-| Feature | Description |
-|---------|-------------|
-| 🤖 **AI Image Recognition** | Upload a photo → MobileNetV2 CNN classifies the ingredient (53 categories) |
-| 📊 **Smart Confidence Filter** | Only accepts predictions with ≥60% confidence to prevent database corruption |
-| 🔐 **Secure Authentication** | User registration/login with PBKDF2-SHA256 password hashing |
-| 📦 **Pantry Dashboard** | View, edit, and delete inventory items in a clean, responsive UI |
-| 🍲 **Recipe Generator** | Queries Spoonacular API for recipes using your exact ingredients |
-| 🥬 **Diet Filtering** | Toggle between Vegetarian and Non-Vegetarian recipe views |
-| 🎯 **Zero-Waste Algorithm** | Strict filter shows only recipes with ≤2 missing ingredients |
-
----
-
-## 🛠 Tech Stack
-
-| Layer | Technology |
-|-------|-----------|
-| **Frontend** | HTML5, CSS3, Bootstrap 5.3, Glassmorphism UI |
-| **Backend** | Python 3.10+, Flask |
-| **Database** | PostgreSQL + Flask-SQLAlchemy ORM |
-| **AI/ML** | TensorFlow/Keras, MobileNetV2 (Transfer Learning) |
-| **Auth** | Flask-Login, Werkzeug (PBKDF2-SHA256) |
-| **API** | Spoonacular REST API |
-
----
-
-## 🏗 System Architecture
-
-```
-┌─────────────┐     ┌──────────────┐     ┌────────────────┐
-│   Browser   │────▶│  Flask App   │────▶│  PostgreSQL DB │
-│  (HTML/CSS) │◀────│  (Python)    │◀────│  (Users/Items) │
-└─────────────┘     └──────┬───────┘     └────────────────┘
-                           │
-                    ┌──────┴───────┐
-                    │              │
-              ┌─────▼─────┐ ┌─────▼──────┐
-              │ TensorFlow │ │ Spoonacular│
-              │ MobileNetV2│ │    API     │
-              │ (53 classes)│ │ (Recipes)  │
-              └────────────┘ └────────────┘
+```mermaid
+flowchart LR
+    UI["Browser · Bootstrap and JavaScript"] <-->|"Forms and HTML"| App["Flask and Jinja"]
+    App <-->|"Users and pantry items"| DB[("SQLite or PostgreSQL")]
+    App -->|"Photo"| Model["Local MobileNetV2"]
+    Model -->|"Label and confidence"| App
+    App -->|"Ingredient names and recipe IDs"| API["Spoonacular API"]
+    API -->|"Matches and details"| App
 ```
 
----
+| Technology | Role |
+| --- | --- |
+| Flask, Jinja and Bootstrap | Handle requests and render responsive pages with a camera preview and editable pantry cards. |
+| Flask-Login and Werkzeug | Manage sessions and hash passwords. |
+| Flask-SQLAlchemy | Store account and inventory records in SQLite locally or PostgreSQL via `DATABASE_URL`. |
+| Pillow, NumPy and TensorFlow/Keras | Load and resize photos, normalize pixels and run the [bundled classifier](food_model.keras). |
+| Requests and Spoonacular | Look up existing recipes by ingredient and retrieve their details. |
 
-## 🚀 Setup & Installation
+## Run locally
 
-### Prerequisites
-- Python 3.10+
-- PostgreSQL installed and running
-- A Spoonacular API key ([get one free](https://spoonacular.com/food-api))
+Use Python 3.11 and a fresh virtual environment. The trained model is included. You can scan and manage ingredients without an API key.
 
-### Steps
+```sh
+git clone https://github.com/SumanKamti/snapcook-ai.git
+cd snapcook-ai
+python -m venv .venv
+```
 
-```bash
-# 1. Clone the repository
-git clone https://github.com/yourusername/ai-pantry-manager.git
-cd ai-pantry-manager
+Activate the environment in PowerShell with `.\.venv\Scripts\Activate.ps1` or on macOS/Linux with `source .venv/bin/activate`. Then run the following from the repository root.
 
-# 2. Create a virtual environment
-python -m venv venv
-venv\Scripts\activate        # Windows
-# source venv/bin/activate   # macOS/Linux
-
-# 3. Install dependencies
-pip install -r requirements.txt
-
-# 4. Create the PostgreSQL database
-# Open pgAdmin or psql and run:
-# CREATE DATABASE pantry_db;
-
-# 5. Configure environment variables
-# Edit the .env file with your credentials:
-#   SECRET_KEY=your-random-secret-key
-#   DATABASE_URL=postgresql://postgres:yourpassword@localhost/pantry_db
-#   SPOONACULAR_API_KEY=your-api-key
-
-# 6. Run the application
+```sh
+python -m pip install -r requirements.txt
 python app.py
 ```
 
-Open your browser and navigate to: `http://localhost:5000`
+Open [127.0.0.1:5000](http://127.0.0.1:5000) and register. On first launch, Flask creates the tables in `instance/pantry.db`.
 
----
+For recipe search, copy [.env.example](.env.example) to `.env`, set `SPOONACULAR_API_KEY` to your [Spoonacular API key](https://spoonacular.com/food-api) and restart the app. Keep `.env` private. The app generates a new session key at startup unless you set `SECRET_KEY`. To use PostgreSQL, point `DATABASE_URL` at an existing database.
 
-## 📱 Usage
+## Model and results
 
-1. **Register** an account and log in
-2. **Scan** — Upload a photo of any fruit, vegetable, or pantry item
-3. **Dashboard** — View your digital pantry inventory
-4. **Cook** — Click "Cook Now" to get AI-curated recipes based on your stock
-5. **Filter** — Toggle between Vegetarian and Non-Vegetarian recipes
+The [training notebook](train.ipynb) splits images by class into roughly 80% training and 20% validation. It uses a frozen MobileNetV2 backbone pretrained on ImageNet, global average pooling, a 128-unit dense layer and a 53-class softmax output. Images are resized to 224 × 224 RGB and scaled to [0, 1]. Training adds rotations, zoom and horizontal flips.
 
----
+| Split | Images | Accuracy at epoch 10 | Loss |
+| --- | ---: | ---: | ---: |
+| Training | 2,480 | 90.40% | 0.3755 |
+| Validation | 627 | 57.58% | 1.6749 |
 
-## 🧠 AI Model Details
+These figures come from the notebook's saved run. There is no separate test score. The gap suggests overfitting, so even a confident prediction can be wrong. The 60% cutoff controls which predictions enter the pantry.
 
-| Parameter | Value |
-|-----------|-------|
-| Base Architecture | MobileNetV2 (ImageNet pretrained) |
-| Training Method | Transfer Learning (frozen base + custom head) |
-| Input Size | 224 × 224 × 3 |
-| Output Classes | 53 food categories |
-| Training Images | ~2,480 (80/20 train/val split) |
-| Data Augmentation | Rotation (20°), Zoom (0.2), Horizontal Flip |
-| Final Train Accuracy | ~90.4% |
-| Final Val Accuracy | ~57.6% |
-| Confidence Threshold | 60% (rejects uncertain predictions) |
+The original photos are not included. To experiment with training, place images in `my_photos/<class name>/` and run the notebook from the project root. Training overwrites `food_model.keras`. Keep the class order consistent with [ai_engine.py](ai_engine.py).
 
----
+## Limitations and next steps
 
-## 📂 Project Structure
+- The classifier assumes a single supported ingredient per photo. More varied lighting and backgrounds, plus a separate test set, would help evaluate real kitchen photos.
+- Pantry entries track names only. Quantities and expiry dates would make it easier to prioritize ingredients.
+- Recipe availability depends on Spoonacular's catalog and API quota. The interface also loads styles, fonts and images from external services.
 
-```
-ai-pantry-manager/
-├── app.py                 # Flask application (routes, auth, API)
-├── ai_engine.py           # TensorFlow model loading & prediction
-├── food_model.keras       # Trained MobileNetV2 model (53 classes)
-├── train.ipynb            # Jupyter notebook for model training
-├── requirements.txt       # Python dependencies
-├── .env                   # Environment variables (not in git)
-├── .gitignore             # Git ignore rules
-├── uploads/               # User-uploaded images (temporary)
-└── templates/
-    ├── layout.html        # Base template (navbar, footer, flash)
-    ├── index.html         # Landing page (hero + features)
-    ├── login.html         # Login page (glassmorphism)
-    ├── register.html      # Registration page
-    ├── dashboard.html     # Pantry inventory dashboard
-    ├── scan.html          # Image upload & AI scan page
-    └── recipes.html       # Recipe results (veg/non-veg tabs)
-```
+## Credits
 
----
+**Suman Kamti** and **Sagar** contributed to this capstone project. SnapCook uses ImageNet-pretrained MobileNetV2 weights, Spoonacular recipe data, Bootstrap Icons and Unsplash photography.
 
-## 📄 License
-
-This project was built as a Capstone Project. All rights reserved.
+All rights reserved.

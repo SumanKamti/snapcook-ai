@@ -151,19 +151,19 @@
 
         <!-- Stats Bar -->
         <div class="row g-3 mb-4">
-            <div class="col-4">
+            <div class="col-12 col-md-4">
                 <div class="stat-card">
                     <h3 class="fw-bold text-success mb-1">{{ items|length }}</h3>
                     <p class="text-muted small mb-0">Total Items</p>
                 </div>
             </div>
-            <div class="col-4">
+            <div class="col-12 col-md-4">
                 <div class="stat-card">
                     <h3 class="fw-bold text-warning mb-1">{{ items|selectattr('name', 'in', ['apple','banana','mango','orange','strawberry','watermelon','pineapple','papaya','guava','kiwi','cherry','plum','peach','apricot','pomegranate','fig','dates','lychee','Blueberry','Gooseberry','lime','coconut','custard apple','starfruit','avocado'])|list|length }}</h3>
                     <p class="text-muted small mb-0">Fruits</p>
                 </div>
             </div>
-            <div class="col-4">
+            <div class="col-12 col-md-4">
                 <div class="stat-card">
                     <h3 class="fw-bold text-info mb-1">{{ items|rejectattr('name', 'in', ['apple','banana','mango','orange','strawberry','watermelon','pineapple','papaya','guava','kiwi','cherry','plum','peach','apricot','pomegranate','fig','dates','lychee','Blueberry','Gooseberry','lime','coconut','custard apple','starfruit','avocado'])|list|length }}</h3>
                     <p class="text-muted small mb-0">Vegetables & Others</p>
@@ -176,7 +176,7 @@
         {% if items %}
         <div class="row g-3">
             {% for item in items %}
-            <div class="col-6 col-md-4 col-lg-3">
+            <div class="col-12 col-sm-6 col-md-4 col-lg-3">
                 <div class="pantry-item-card">
                     <div class="d-flex align-items-center">
                         <div class="ingredient-icon" data-item-name="{{ item.name }}">
